@@ -10,16 +10,18 @@ interface DailyProgressCardProps {
 }
 
 export function DailyProgressCard({ stats }: DailyProgressCardProps) {
-  const dynamicTarget = stats.dynamicCallTarget || 50;
-  const targetLabel = dynamicTarget === 10
-    ? 'Target: 10 \u2014 60min talk + 10 answered'
-    : dynamicTarget === 25
-    ? 'Target: 25 \u2014 60min talk time reached'
-    : 'Target: 50 (default)';
+  const dynamicTarget = stats.dynamicCallTarget || 30;
+  const targetLabels: Record<string, string> = {
+    ALTERNATIVE: `Alternative path: ${dynamicTarget} total calls; no answered-call minimum`,
+    STANDARD_100: 'Target: 100 min + 30 calls + 10 answered',
+    STANDARD_150: 'Target: 150 min + 20 calls + 10 answered',
+    STANDARD_200: 'Target: 200 min + 15 calls + 10 answered',
+  };
+  const targetLabel = targetLabels[stats.targetPath] ?? targetLabels.STANDARD_100;
 
   const metrics = [
     { label: 'Total Calls', value: stats.totalCalls, target: dynamicTarget, icon: Phone, color: 'blue', hint: targetLabel },
-    { label: 'Talk Time', value: stats.totalTalkMinutes, target: 60, icon: Clock, color: 'purple', suffix: 'min' },
+    { label: 'Talk Time', value: stats.totalTalkMinutes, target: 100, icon: Clock, color: 'purple', suffix: 'min' },
     { label: 'Answered', value: stats.answeredCalls, target: 10, icon: PhoneIncoming, color: 'green' },
     { label: 'Completion', value: Math.round(stats.completionPercent), target: 100, icon: TrendingUp, color: 'amber', suffix: '%', isPercent: true },
   ];
@@ -61,7 +63,14 @@ export function DailyProgressCard({ stats }: DailyProgressCardProps) {
         );
       })}
     </div>
-    <p className="text-xs font-medium text-gray-500 px-1">{targetLabel}</p>
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-gray-500 px-1">
+      <span>{targetLabel}</span>
+      <span>Remaining today: {stats.remainingMinutes} min + {stats.remainingCalls} calls</span>
+      <span>Credited this month: {stats.creditedMinutes} min</span>
+      {(stats.manualCallsAdded > 0 || stats.manualMinutesAdded > 0) && (
+        <span>Admin compensation: +{stats.manualCallsAdded} calls, +{stats.manualMinutesAdded} min</span>
+      )}
+    </div>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle, XCircle, AlertTriangle, CheckCheck, ThumbsDown, RotateCcw } from 'lucide-react';
+import { CheckCircle, XCircle, AlertTriangle, CheckCheck, ThumbsDown, RotateCcw, CalendarClock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getCallApprovals, approveCall, rejectCall, bulkApproveCalls, getNeedsRetry, getCalls } from '@/lib/services/calls';
 import { getNiPending, approveNi, rejectNi, getNiArchived, restoreNiNumbers } from '@/lib/services/client-numbers';
@@ -711,6 +711,17 @@ export default function CallApprovalsPage() {
                           );
                         })()}
                       </div>
+                      <div
+                        className={`flex items-start gap-2 text-sm ${call.nextSalesTask ? 'text-indigo-700' : 'text-gray-400'}`}
+                        data-testid={`next-sales-task-${call.id}`}
+                      >
+                        <CalendarClock className="w-4 h-4 mt-0.5 shrink-0" />
+                        <span>
+                          {call.nextSalesTask
+                            ? `Next sales task: ${call.nextSalesTask.taskDate} at ${call.nextSalesTask.taskTime}${call.nextSalesTask.notes ? ` — ${call.nextSalesTask.notes}` : ''}`
+                            : 'No upcoming sales task'}
+                        </span>
+                      </div>
                       {call.notes && <p className="text-sm text-gray-600">{call.notes}</p>}
                       {call.screenshot && <ScreenshotViewer screenshot={call.screenshot} />}
                       {isSelfCall(call) && (
@@ -751,7 +762,7 @@ export default function CallApprovalsPage() {
             onClose={() => { setShowApproveConfirm(false); setSelectedCall(null); }}
             onConfirm={() => approveMutation.mutate(selectedCall.id)}
             title="Approve Call"
-            message={`Approve call to ${selectedCall.rawPhoneNumber} by ${selectedCall.user.email}?`}
+            message={`Approve call to ${selectedCall.rawPhoneNumber} by ${selectedCall.user.email}? ${selectedCall.nextSalesTask ? `Next sales task: ${selectedCall.nextSalesTask.taskDate} at ${selectedCall.nextSalesTask.taskTime}.` : 'No upcoming sales task is scheduled.'}`}
             confirmText="Approve"
             loading={approveMutation.isPending}
           />

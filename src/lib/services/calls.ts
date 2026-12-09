@@ -148,3 +148,8 @@ export async function getActivityTimeline(
   });
   return response.data;
 }
+
+export async function createCallAdjustment(data: import('@/types/api').CreateCallAdjustmentDto) {
+  const response = await api.post('/calls/adjustments', data);
+  return response.data;
+}

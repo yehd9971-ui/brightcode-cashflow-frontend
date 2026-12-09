@@ -627,6 +627,14 @@ export interface CallResponseDto {
   lateReportDelayMinutes?: number;
   lateReportPenaltyMinutes?: number;
   retryAvailableAt?: string;
+  nextSalesTask?: {
+    id: string;
+    taskDate: string;
+    taskTime: string;
+    scheduledAt: string;
+    notes?: string;
+    source: string;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -908,6 +916,14 @@ export interface DailyCallStatsDto {
   completedTasks: number;
   overdueTasks: number;
   dynamicCallTarget: number;
+  creditedMinutes: number;
+  missingCalls: number;
+  remainingCalls: number;
+  remainingMinutes: number;
+  dailyTargetCompleted: boolean;
+  targetPath: string;
+  manualCallsAdded: number;
+  manualMinutesAdded: number;
 }
 
 export interface EmployeeDailyStatsDto {
@@ -1003,6 +1019,14 @@ export interface DailyCallReportDto {
   completedTasks: number;
   overdueTasks: number;
   dynamicCallTarget: number;
+  creditedMinutes?: number;
+  missingCalls?: number;
+  remainingCalls?: number;
+  remainingMinutes?: number;
+  dailyTargetCompleted?: boolean;
+  targetPath?: string;
+  manualCallsAdded?: number;
+  manualMinutesAdded?: number;
   generatedAt: string;
   user: CallUserDto;
 }
@@ -1047,6 +1071,87 @@ export interface SalaryBonusDto {
   createdAt: string;
 }
 
+export type CommissionStatus = 'PENDING' | 'PAYABLE' | 'FORFEITED' | 'PAID';
+export type CommissionComponent = 'BASE' | 'EXTRA' | 'MINUTES' | 'CONTINUITY';
+
+export interface CommissionPayoutDto {
+  id: string;
+  component: CommissionComponent;
+  amount: string;
+  status: CommissionStatus;
+  payoutMonth: number;
+  payoutYear: number;
+  paidAt?: string;
+}
+
+export interface CommissionAdjustmentDto {
+  id: string;
+  amount: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  legalLimit?: string;
+  targetMonth: number;
+  targetYear: number;
+}
+
+export interface CommissionStatementDto {
+  id: string;
+  userId: string;
+  month: number;
+  year: number;
+  policyVersion: string;
+  baseDealsTotal: string;
+  newQualifiedDealsTotal: string;
+  qualifiedCollectionsTotal: string;
+  actualMinutes: number;
+  creditedMinutes: number;
+  deficitMinutes: string;
+  initialExtraMinutes: number;
+  netExtraMinutes: number;
+  baseCommission: string;
+  extraTierThreshold?: number;
+  extraCommission: string;
+  minutesCommission: string;
+  continuityCommission: string;
+  projectedCommission: string;
+  payableCommission: string;
+  recalculatedAt: string;
+  details: {
+    baseDeals: Array<{
+      dealId: string;
+      amount: string;
+      commission: string;
+      newQualified: boolean;
+      service: string;
+      clientId?: string;
+    }>;
+    minuteLines: Array<{
+      fromMinute: number;
+      toMinute?: number;
+      minutes: number;
+      rate: string;
+      amount: string;
+    }>;
+    days: Array<{
+      dateEgypt: string;
+      actualMinutes: number;
+      creditedMinutes: number;
+      totalCalls: number;
+      answeredCalls: number;
+      requiredCalls: number;
+      missingCalls: number;
+      remainingMinutes: number;
+      targetPath: string;
+      completed: boolean;
+      deficitMinutes: number;
+      adjustedDeficitMinutes: string;
+    }>;
+    missingCalls: number;
+  };
+  payouts: CommissionPayoutDto[];
+  adjustments?: CommissionAdjustmentDto[];
+}
+
 export interface MonthlySalaryResponseDto {
   userId: string;
   month: number;
@@ -1064,6 +1169,7 @@ export interface MonthlySalaryResponseDto {
   netSalary: string;
   deductions: SalaryDeductionDto[];
   bonuses: SalaryBonusDto[];
+  commissionStatement?: CommissionStatementDto | null;
 }
 
 export interface EmployeeSalaryOverviewDto {
@@ -1075,6 +1181,7 @@ export interface EmployeeSalaryOverviewDto {
   totalBonuses: string;
   netSalary: string;
   daysWorked: number;
+  commissionStatement?: CommissionStatementDto | null;
 }
 
 export interface CreateDeductionDto {
@@ -1270,6 +1377,7 @@ export interface LeaveQueryDto {
 export interface DealDto {
   id: string;
   phoneNumber: string;
+  clientId?: string;
   clientName?: string;
   userId: string;
   amount: string;
@@ -1279,6 +1387,20 @@ export interface DealDto {
   approvedAt?: string;
   rejectionReason?: string;
   commissionAmount?: string;
+  contractAgreedAt?: string;
+  firstQualifiedPaymentAt?: string;
+  serviceQualified: boolean;
+  additionalEligibilityOverride?: boolean;
+  additionalEligibilityOverrideReason?: string;
+  payments?: Array<{
+    id: string;
+    transactionId: string;
+    type: 'PAYMENT' | 'REFUND';
+    amount: string;
+    paidAt: string;
+    dateEgypt: string;
+    transaction: { id: string; status: string; isDeleted: boolean; transactionNumber: string };
+  }>;
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -1292,6 +1414,8 @@ export interface CreateDealDto {
   clientId?: string;
   amount: number;
   service: string;
+  serviceQualified?: boolean;
+  contractAgreedAt?: string;
   notes?: string;
 }
 
@@ -1301,6 +1425,8 @@ export interface UpdateDealDto {
   clientId?: string;
   amount?: number;
   service?: string;
+  serviceQualified?: boolean;
+  contractAgreedAt?: string;
   notes?: string;
 }
 
@@ -1324,6 +1450,26 @@ export interface DealCommissionDto {
     amount: string;
     commission: string;
   }>;
+}
+
+export interface LinkDealPaymentDto {
+  transactionId: string;
+  type: 'PAYMENT' | 'REFUND';
+  paidAt: string;
+}
+
+export interface UpdateDealEligibilityDto {
+  serviceQualified?: boolean;
+  additionalEligibilityOverride?: boolean | null;
+  reason?: string;
+}
+
+export interface CreateCallAdjustmentDto {
+  userId: string;
+  dateEgypt: string;
+  callsAdded?: number;
+  minutesAdded?: number;
+  reason: string;
 }
 
 // ============================================================================

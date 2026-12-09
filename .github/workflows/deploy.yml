@@ -69,35 +69,30 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script_stop: true
           script: |
-            # Login to ghcr.io and pull the latest image
-            echo "${{ github.token }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            docker pull ghcr.io/${{ github.repository }}:latest
+            set -euo pipefail
+            TS=$(date +%Y%m%d-%H%M%S)
+            IMAGE=ghcr.io/${{ github.repository }}:latest
 
-            # Remove any stale frontend container still registered for drafif.cloud.
-            # nginx-proxy can keep routing to old containers if they share VIRTUAL_HOST.
+            echo "Pulling the new image before stopping the current frontend..."
+            echo "${{ github.token }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            docker pull "$IMAGE"
+
+            CURRENT_IMAGE=$(docker inspect --format '{{.Image}}' cashflow-frontend)
+            docker tag "$CURRENT_IMAGE" "cashflow-frontend:pre-deploy-$TS"
+
             for container_id in $(docker ps -aq); do
               if docker inspect "$container_id" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -qx 'VIRTUAL_HOST=drafif.cloud'; then
-                container_name=$(docker inspect "$container_id" --format '{{.Name}}' | sed 's#^/##')
-                if [ "$container_name" != "cashflow-frontend" ]; then
-                  echo "Removing stale drafif.cloud frontend container: $container_name"
-                  docker rm -f "$container_id" || true
-                fi
+                container_name=$(docker inspect --format '{{.Name}}' "$container_id" | sed 's#^/##')
+                case "$container_name" in
+                  cashflow-frontend|cashflow-frontend-pre-*) ;;
+                  *) docker rm -f "$container_id" || true ;;
+                esac
               fi
             done
 
-            # Create project directory if it doesn't exist
-            mkdir -p /opt/brightfrontnew
+            docker stop cashflow-frontend
+            docker rename cashflow-frontend "cashflow-frontend-pre-deploy-$TS"
 
-            # Navigate to project directory
-            cd /opt/brightfrontnew
-
-            # Force stop and remove existing container
-            docker stop cashflow-frontend || true
-            docker rm cashflow-frontend || true
-            docker compose down || true
-
-            # Start the new container directly to avoid stale compose files
-            docker network inspect nginx-proxy_proxy >/dev/null
             docker run -d \
               --name cashflow-frontend \
               --restart unless-stopped \
@@ -107,9 +102,27 @@ jobs:
               -e NEXT_PUBLIC_API_BASE_URL=https://api.drafif.cloud \
               -e VIRTUAL_HOST=drafif.cloud \
               -e LETSENCRYPT_HOST=drafif.cloud \
-              ghcr.io/${{ github.repository }}:latest
+              "$IMAGE"
 
-            # Clean up old images
-            docker image prune -f
+            HEALTHY=0
+            for i in $(seq 1 30); do
+              if curl -fsSI --max-time 5 https://drafif.cloud > /dev/null; then
+                HEALTHY=1
+                break
+              fi
+              sleep 3
+            done
 
-            echo "Deployment completed successfully!"
+            if [ "$HEALTHY" -ne 1 ]; then
+              echo "Health check failed; restoring the previous frontend container..."
+              docker logs --tail 100 cashflow-frontend 2>&1 || true
+              docker rm -f cashflow-frontend || true
+              docker rename "cashflow-frontend-pre-deploy-$TS" cashflow-frontend
+              docker start cashflow-frontend
+              exit 1
+            fi
+
+            docker rm "cashflow-frontend-pre-deploy-$TS"
+            docker ps --filter name=cashflow-frontend --format '{{.Names}} {{.Image}} {{.Status}}'
+            docker logs --tail 30 cashflow-frontend 2>&1
+            echo "Deployment completed successfully."

@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { DayStatus, Role, DeductionType, EmployeeSalaryOverviewDto } from '@/types/api';
 import { formatAmount } from '@/utils/formatters';
 import { Wallet, TrendingUp, TrendingDown, Calendar, Users } from 'lucide-react';
+import { CommissionStatementCard } from '@/components/salary/CommissionStatementCard';
 
 const MONTHS = [
   { value: '1', label: 'January' }, { value: '2', label: 'February' },
@@ -115,6 +116,10 @@ export default function SalaryPage() {
                 <div><p className="text-sm text-gray-500">Net Salary</p><p className="text-2xl font-bold text-blue-600">{formatAmount(summary.netSalary)}</p></div>
               </div>
             </Card>
+          )}
+
+          {summary?.commissionStatement && (
+            <CommissionStatementCard statement={summary.commissionStatement} />
           )}
 
           {/* Deductions Breakdown */}

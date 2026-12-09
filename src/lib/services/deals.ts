@@ -6,6 +6,8 @@ import {
   UpdateDealDto,
   DealQueryDto,
   DealCommissionDto,
+  LinkDealPaymentDto,
+  UpdateDealEligibilityDto,
 } from '@/types/api';
 
 export async function createDeal(data: CreateDealDto): Promise<DealDto> {
@@ -61,5 +63,20 @@ export async function closeDeal(id: string): Promise<DealDto> {
 
 export async function markDealLost(id: string): Promise<DealDto> {
   const response = await api.post<DealDto>(`/deals/${id}/lost`);
+  return response.data;
+}
+
+export async function linkDealPayment(id: string, data: LinkDealPaymentDto): Promise<DealDto> {
+  const response = await api.post<DealDto>(`/deals/${id}/payments`, data);
+  return response.data;
+}
+
+export async function unlinkDealPayment(paymentId: string): Promise<DealDto> {
+  const response = await api.delete<DealDto>(`/deals/payments/${paymentId}`);
+  return response.data;
+}
+
+export async function updateDealEligibility(id: string, data: UpdateDealEligibilityDto): Promise<DealDto> {
+  const response = await api.patch<DealDto>(`/deals/${id}/eligibility`, data);
   return response.data;
 }

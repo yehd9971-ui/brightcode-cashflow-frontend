@@ -38,7 +38,7 @@ function getDealStatusBadge(status: DealStatus) {
   return <span className={`px-2 py-1 text-xs rounded-full ${s.bg}`}>{s.label}</span>;
 }
 
-const emptyForm = { phoneNumber: '', clientName: '', clientId: '', amount: '', service: 'WEBSITE', notes: '' };
+const emptyForm = { phoneNumber: '', clientName: '', clientId: '', amount: '', service: 'WEBSITE', serviceQualified: 'yes', contractAgreedAt: '', notes: '' };
 
 export default function DealsPage() {
   const queryClient = useQueryClient();
@@ -74,6 +74,8 @@ export default function DealsPage() {
       clientId: selectedClient?.id || undefined,
       amount: Number(form.amount),
       service: form.service,
+      serviceQualified: form.serviceQualified === 'yes',
+      contractAgreedAt: form.contractAgreedAt || undefined,
       notes: form.notes || undefined,
     }),
     onSuccess: () => { toast.success('Deal created'); resetForm(); queryClient.invalidateQueries({ queryKey: ['my-deals'] }); queryClient.invalidateQueries({ queryKey: ['all-deals'] }); queryClient.invalidateQueries({ queryKey: ['approval-dashboard'] }); },
@@ -87,6 +89,8 @@ export default function DealsPage() {
       clientId: selectedClient?.id || undefined,
       amount: Number(form.amount),
       service: form.service,
+      serviceQualified: form.serviceQualified === 'yes',
+      contractAgreedAt: form.contractAgreedAt || undefined,
       notes: form.notes || undefined,
     }),
     onSuccess: () => { toast.success('Deal updated'); resetForm(); queryClient.invalidateQueries({ queryKey: ['my-deals'] }); queryClient.invalidateQueries({ queryKey: ['all-deals'] }); },
@@ -107,6 +111,8 @@ export default function DealsPage() {
       clientId: deal.clientId || '',
       amount: String(deal.amount),
       service: deal.service || 'WEBSITE',
+      serviceQualified: deal.serviceQualified === false ? 'no' : 'yes',
+      contractAgreedAt: deal.contractAgreedAt ? deal.contractAgreedAt.slice(0, 10) : '',
       notes: deal.notes || '',
     });
     setSelectedClient(null);
@@ -170,11 +176,19 @@ export default function DealsPage() {
                 {deals.data.map((deal) => (
                   <tr key={deal.id}>
                     <td className="px-4 py-3 text-sm">{deal.phoneNumber || '-'}{deal.clientName ? ` (${deal.clientName})` : ''}</td>
-                    <td className="px-4 py-3 text-sm">{deal.service}</td>
+                    <td className="px-4 py-3 text-sm">
+                      {deal.service}
+                      <span className={`ml-2 text-xs ${deal.serviceQualified === false ? 'text-red-500' : 'text-green-600'}`}>
+                        {deal.serviceQualified === false ? 'Excluded' : 'Qualified'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-sm font-medium">{formatAmount(deal.amount)}</td>
                     <td className="px-4 py-3">{getDealStatusBadge(deal.status)}</td>
                     <td className="px-4 py-3 text-sm text-green-600">{deal.commissionAmount ? formatAmount(deal.commissionAmount) : '-'}</td>
-                    <td className="px-4 py-3 text-sm text-gray-500">{new Date(deal.createdAt).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 text-sm text-gray-500">
+                      {new Date(deal.createdAt).toLocaleDateString()}
+                      {deal.firstQualifiedPaymentAt && <span className="block text-xs text-green-600">First payment: {new Date(deal.firstQualifiedPaymentAt).toLocaleDateString()}</span>}
+                    </td>
                     <td className="px-4 py-3">
                       {canEdit(deal) && (
                         <button onClick={() => openEdit(deal)} className="p-1 text-gray-400 hover:text-blue-600" title="Edit" aria-label="Edit deal">
@@ -229,6 +243,20 @@ export default function DealsPage() {
             options={SERVICE_OPTIONS}
             value={form.service}
             onChange={(e) => setForm({ ...form, service: e.target.value })}
+          />
+
+          <Select
+            label="Commission eligibility"
+            options={[{ value: 'yes', label: 'Qualified service' }, { value: 'no', label: 'Excluded service' }]}
+            value={form.serviceQualified}
+            onChange={(e) => setForm({ ...form, serviceQualified: e.target.value })}
+          />
+
+          <Input
+            label="Contract agreement date"
+            type="date"
+            value={form.contractAgreedAt}
+            onChange={(e) => setForm({ ...form, contractAgreedAt: e.target.value })}
           />
 
           {/* Notes */}

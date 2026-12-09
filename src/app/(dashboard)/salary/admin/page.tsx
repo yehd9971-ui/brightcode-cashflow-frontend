@@ -18,6 +18,8 @@ import type { EmployeeSalaryOverviewDto, MonthlySalaryResponseDto } from '@/type
 import { Badge } from '@/components/ui/Badge';
 import { ProtectedRoute } from '@/components/layout/ProtectedRoute';
 import { Role } from '@/types/api';
+import { CommissionStatementCard } from '@/components/salary/CommissionStatementCard';
+import { createCallAdjustment } from '@/lib/services/calls';
 
 const MONTHS = [
   { value: '1', label: 'January' }, { value: '2', label: 'February' },
@@ -27,6 +29,11 @@ const MONTHS = [
   { value: '9', label: 'September' }, { value: '10', label: 'October' },
   { value: '11', label: 'November' }, { value: '12', label: 'December' },
 ];
+
+function getMutationError(error: unknown, fallback: string): string {
+  const apiError = error as { response?: { data?: { message?: string } } };
+  return apiError.response?.data?.message ?? fallback;
+}
 
 function getDayStatusColor(status: DayStatus): string {
   switch (status) {
@@ -51,6 +58,8 @@ export default function SalaryAdminPage() {
   const [overrideForm, setOverrideForm] = useState({ recordId: '', dayPercentage: '', adminNotes: '' });
   const [showEditDeductionModal, setShowEditDeductionModal] = useState(false);
   const [editDeductionForm, setEditDeductionForm] = useState({ id: '', amount: '' });
+  const [showCompensationModal, setShowCompensationModal] = useState(false);
+  const [compensationForm, setCompensationForm] = useState({ userId: '', dateEgypt: '', callsAdded: '', minutesAdded: '', reason: '' });
 
   const { data: employees, isLoading, isError, refetch } = useQuery({
     queryKey: ['salary', 'all', month, year],
@@ -87,6 +96,24 @@ export default function SalaryAdminPage() {
     onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to waive'),
   });
 
+  const compensationMutation = useMutation({
+    mutationFn: () => createCallAdjustment({
+      userId: compensationForm.userId,
+      dateEgypt: compensationForm.dateEgypt,
+      callsAdded: Number(compensationForm.callsAdded || 0),
+      minutesAdded: Number(compensationForm.minutesAdded || 0),
+      reason: compensationForm.reason,
+    }),
+    onSuccess: () => {
+      toast.success('Call compensation added');
+      setShowCompensationModal(false);
+      setCompensationForm({ userId: '', dateEgypt: '', callsAdded: '', minutesAdded: '', reason: '' });
+      queryClient.invalidateQueries({ queryKey: ['salary'] });
+      queryClient.invalidateQueries({ queryKey: ['calls'] });
+    },
+    onError: (error: unknown) => toast.error(getMutationError(error, 'Failed to add compensation')),
+  });
+
   if (isError) return <ErrorState message="Unable to load data" onRetry={refetch} />;
 
   return (
@@ -94,7 +121,10 @@ export default function SalaryAdminPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">Salary Management</h1>
-        <Button onClick={() => setShowDeductionModal(true)}>Add Deduction</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setShowCompensationModal(true)}>Add call compensation</Button>
+          <Button onClick={() => setShowDeductionModal(true)}>Add Deduction</Button>
+        </div>
       </div>
 
       <div className="flex gap-3">
@@ -212,6 +242,10 @@ export default function SalaryAdminPage() {
         </Card>
       )}
 
+      {selectedUserId && employeeDetail?.commissionStatement && (
+        <CommissionStatementCard statement={employeeDetail.commissionStatement} admin />
+      )}
+
       </>)}
 
       {/* Add Deduction Modal */}
@@ -230,6 +264,30 @@ export default function SalaryAdminPage() {
         <div className="space-y-4">
           <Input label="New Amount (EGP)" type="number" value={editDeductionForm.amount} onChange={(e) => setEditDeductionForm({ ...editDeductionForm, amount: e.target.value })} min={0} required />
           <Button onClick={() => { if (!editDeductionForm.amount || Number(editDeductionForm.amount) <= 0) { toast.error('Amount must be greater than 0'); return; } editDeductionMutation.mutate(); }} loading={editDeductionMutation.isPending} fullWidth>Update Amount</Button>
+        </div>
+      </Modal>
+
+      <Modal isOpen={showCompensationModal} onClose={() => setShowCompensationModal(false)} title="Add Call or Minute Compensation">
+        <div className="space-y-4">
+          <Select label="Employee" value={compensationForm.userId} onChange={(event) => setCompensationForm({ ...compensationForm, userId: event.target.value })} options={[{ value: '', label: 'Select employee...' }, ...(employees?.map((employee) => ({ value: employee.userId, label: employee.email })) ?? [])]} />
+          <Input label="Date (YYYY-MM-DD)" type="date" value={compensationForm.dateEgypt} onChange={(event) => setCompensationForm({ ...compensationForm, dateEgypt: event.target.value })} required />
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Calls to add" type="number" min={0} step={1} value={compensationForm.callsAdded} onChange={(event) => setCompensationForm({ ...compensationForm, callsAdded: event.target.value })} />
+            <Input label="Minutes to add" type="number" min={0} step={1} value={compensationForm.minutesAdded} onChange={(event) => setCompensationForm({ ...compensationForm, minutesAdded: event.target.value })} />
+          </div>
+          <Textarea label="Compensation reason" value={compensationForm.reason} onChange={(event) => setCompensationForm({ ...compensationForm, reason: event.target.value })} required />
+          <Button
+            fullWidth
+            loading={compensationMutation.isPending}
+            onClick={() => {
+              if (!compensationForm.userId || !compensationForm.dateEgypt) { toast.error('Employee and date are required'); return; }
+              if (Number(compensationForm.callsAdded || 0) <= 0 && Number(compensationForm.minutesAdded || 0) <= 0) { toast.error('Add at least one call or minute'); return; }
+              if (compensationForm.reason.trim().length < 3) { toast.error('A compensation reason is required'); return; }
+              compensationMutation.mutate();
+            }}
+          >
+            Add compensation
+          </Button>
         </div>
       </Modal>
 
