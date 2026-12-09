@@ -83,10 +83,9 @@ jobs:
             for container_id in $(docker ps -aq); do
               if docker inspect "$container_id" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -qx 'VIRTUAL_HOST=drafif.cloud'; then
                 container_name=$(docker inspect --format '{{.Name}}' "$container_id" | sed 's#^/##')
-                case "$container_name" in
-                  cashflow-frontend|cashflow-frontend-pre-*) ;;
-                  *) docker rm -f "$container_id" || true ;;
-                esac
+                if [ "$container_name" != "cashflow-frontend" ] && [[ "$container_name" != cashflow-frontend-pre-* ]]; then
+                  docker rm -f "$container_id" || true
+                fi
               fi
             done
 
